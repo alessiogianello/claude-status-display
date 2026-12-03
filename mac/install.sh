@@ -8,6 +8,8 @@
 #   - registers the daemon as a LaunchAgent (starts at login, restarts if it dies)
 #   - adds global hooks to ~/.claude/settings.json (they apply to every Claude
 #     Code session, from any terminal)
+#   - copies the OpenCode TUI plugin to ~/.config/opencode/plugins/, where
+#     OpenCode discovers it (it writes the same session files as the hook)
 #
 # Run it again after changing the hook or the daemon: the installed copy is
 # what actually runs.
@@ -20,6 +22,7 @@ LABEL="local.claude-status-display"
 PLIST="$HOME/Library/LaunchAgents/$LABEL.plist"
 LOG="$HOME/Library/Logs/claude-status-display.log"
 DOMAIN="gui/$(id -u)"
+OPENCODE_PLUGIN="${XDG_CONFIG_HOME:-$HOME/.config}/opencode/plugins/claude-status-display"
 
 # python.org Python if available: starts in ~50 ms, which matters because the
 # hook runs on every event. /usr/bin/python3 works too but goes through xcrun
@@ -31,7 +34,7 @@ if [ "${1:-}" = "--uninstall" ]; then
   "$PY" "$SRC/settings_hooks.py" remove
   launchctl bootout "$DOMAIN/$LABEL" 2>/dev/null || true
   rm -f "$PLIST"
-  rm -rf "$DEST"
+  rm -rf "$DEST" "$OPENCODE_PLUGIN"
   echo "Uninstalled."
   exit 0
 fi
@@ -70,7 +73,11 @@ launchctl bootstrap "$DOMAIN" "$PLIST"
 
 "$PY" "$SRC/settings_hooks.py" add "'$PY' '$DEST/claude_status_hook.py'"
 
+mkdir -p "$OPENCODE_PLUGIN"
+cp "$SRC/../opencode/tui.ts" "$OPENCODE_PLUGIN/tui.ts"
+
 echo ""
 echo "Installed. Daemon log: $LOG"
 echo "Claude Code sessions that are already open pick up the new hooks after a"
-echo "restart (or after opening /hooks once)."
+echo "restart (or after opening /hooks once). OpenCode loads the plugin by itself;"
+echo "an open TUI picks it up with /reload."

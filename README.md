@@ -85,11 +85,29 @@ This copies the hook and the daemon to `~/.claude/status-display/`, installs the
 
 Plug the board in: the daemon finds `/dev/cu.usbmodem*` / `/dev/cu.wchusbserial*` by itself. To force a port, add `CLAUDE_STATUS_PORT` to the `EnvironmentVariables` of the LaunchAgent plist.
 
-Log: `~/Library/Logs/claude-status-display.log`. Re-run `install.sh` after editing the hook or the daemon. To remove everything:
+Log: `~/Library/Logs/claude-status-display.log`. Re-run `install.sh` after editing the hook, the daemon or the OpenCode plugin. To remove everything:
 
 ```sh
 ./mac/install.sh --uninstall
 ```
+
+### OpenCode
+
+`install.sh` also copies `opencode/tui.ts` to `~/.config/opencode/plugins/claude-status-display/`, where OpenCode (v2) discovers it; an open TUI picks it up by itself or with `/reload`. It is a TUI plugin that listens to the server's events and writes the same session files as the hook, so OpenCode and Claude Code sessions share the display with no change to the daemon or the firmware:
+
+| OpenCode event | State |
+|---|---|
+| `session.execution.started` | working |
+| `permission.asked`, `form.created` (also from subagents) | attention |
+| `permission.replied`, `form.replied`, `form.cancelled` | working, if the session is still running |
+| `session.execution.failed` | attention |
+| `session.execution.succeeded` | done |
+| `session.execution.interrupted` | idle |
+| `session.deleted` | file removed |
+
+When the plugin loads (OpenCode start, `/reload`, plugin update) it also picks up the sessions already running, as working or, if a permission or question is pending, attention. With several TUIs open, a session belongs to the TUI showing it, else to the one started in the session's folder.
+
+It runs in the TUI, not in the server part, because the record needs a process that lives as long as the terminal: the pid is the TUI's (closing it clears its sessions), and its tty and host app are what a tap brings to the front. Files are named `opencode-<session id>.json`. Sessions that OpenCode runs on Claude through its Claude agent provider don't fire Claude Code hooks, so they show up through this plugin.
 
 ### Permissions for tap-to-focus
 
